@@ -51,7 +51,18 @@ def crear_tablas_si_faltan(conn):
                 nombre_cliente NVARCHAR(100) NOT NULL
             )
         """)
-
+        
+    if not tabla_existe("usuarios"):
+        cursor.execute("""
+            CREATE TABLE usuarios (
+                id INT IDENTITY(1,1) PRIMARY KEY,
+                usuario NVARCHAR(50) UNIQUE NOT NULL,
+                contraseña NVARCHAR(255) NOT NULL,
+                rol NVARCHAR(20) DEFAULT 'vendedor',
+                activo BIT DEFAULT 1
+            )
+        """)
+            
     conn.commit()
     cursor.close()
     print("Tablas verificadas/creadas.")
