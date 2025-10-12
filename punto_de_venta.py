@@ -70,8 +70,11 @@ class PuntoDeVenta:
         except Exception as e:
             messagebox.showerror("Error", f"Error al registrar la venta: {e}")
 
-# Ejecutar la pantalla de punto de venta
 if __name__ == "__main__":
     root = tk.Tk()
-    app = PuntoDeVenta(root)
-    root.mainloop()
+    conn = obtener_conexion_desde_interfaz()
+    if conn:
+        app = PuntoDeVenta(root, conn)
+        root.mainloop()
+    else:
+        messagebox.showerror("Error", "No se pudo establecer conexión con la base de datos.")

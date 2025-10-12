@@ -7,7 +7,10 @@ from PIL import Image, ImageTk
 conn = obtener_conexion_desde_interfaz()
 
 class PuntoDeVenta:
+    print("Conexión:", conn)
+
     def __init__(self, root, conn):
+        print("Constructor ejecutado")
         self.root = root
         self.conn = conn
         self.catalogo = {}
@@ -21,6 +24,7 @@ class PuntoDeVenta:
             self.logo = ImageTk.PhotoImage(imagen)
         except Exception as e:
             messagebox.showerror("Error", f"No se pudo cargar la imagen: {e}")
+            messagebox.showerror("Error crítico", f"No se pudo iniciar la interfaz:\n{e}")
             self.logo = None
 
         frame_logo = tk.Frame(root)
@@ -46,7 +50,9 @@ class PuntoDeVenta:
         tk.Button(root, text="Eliminar Pedido", command=self.eliminar_pedido).pack(pady=5)
 
         self.cargar_catalogo()
+        print("Interfaz cargada")
 
+        
     def cargar_catalogo(self):
         try:
             cursor = self.conn.cursor()
@@ -188,8 +194,10 @@ class PuntoDeVenta:
         except Exception as e:
             messagebox.showerror("Error", f"No se pudo registrar la venta:\n{e}")
 
-# Ejecutar la aplicación
 if __name__ == "__main__":
     root = tk.Tk()
-    app = PuntoDeVenta
-    root.mainloop()
+    if conn:
+        app = PuntoDeVenta(root, conn)
+        root.mainloop()
+    else:
+        messagebox.showerror("Error", "No se pudo establecer conexión con la base de datos.")

@@ -1,4 +1,5 @@
 import pyodbc
+from conexion_db import obtener_conexion_desde_interfaz  # Asegurate de tener esta función definida
 
 def crear_tablas_si_faltan(conn):
     cursor = conn.cursor()
@@ -54,3 +55,11 @@ def crear_tablas_si_faltan(conn):
     conn.commit()
     cursor.close()
     print("Tablas verificadas/creadas.")
+
+# ✅ Ejecutar directamente si se corre este archivo
+if __name__ == "__main__":
+    conn = obtener_conexion_desde_interfaz()
+    if conn:
+        crear_tablas_si_faltan(conn)
+    else:
+        print("No se pudo establecer conexión con la base de datos.")
