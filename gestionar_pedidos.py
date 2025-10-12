@@ -82,14 +82,10 @@ class GestionarPedidos:
             messagebox.showerror("Error", "Selecciona un producto para eliminar.")
 
     def confirmar_presupuesto(self):
-        """Registra el presupuesto como pedido confirmado en la base de datos."""
-        nombre_cliente = simpledialog.askstring("Confirmar Presupuesto", "Ingrese el nombre del cliente:")
-        telefono_cliente = simpledialog.askstring("Confirmar Presupuesto", "Ingrese el teléfono:")
+        """Registra el pedido en la base de datos y sus productos en detalle_pedido."""
+        nombre_cliente = simpledialog.askstring("Confirmar Presupuesto", "Ingrese el nombre del cliente (opcional):")
+        telefono_cliente = simpledialog.askstring("Confirmar Presupuesto", "Ingrese el teléfono (opcional):")
         requisitos = simpledialog.askstring("Confirmar Presupuesto", "Ingrese requisitos especiales (opcional):")
-
-        if not nombre_cliente or not telefono_cliente.isdigit() or len(telefono_cliente) < 8 or len(telefono_cliente) > 15:
-            messagebox.showerror("Error", "Datos inválidos. Verifique nombre y teléfono.")
-            return
 
         productos_pedido = [self.lista_pedidos.get(i) for i in range(self.lista_pedidos.size())]
         if not productos_pedido:
@@ -97,18 +93,35 @@ class GestionarPedidos:
             return
 
         fecha = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        producto_texto = ", ".join(productos_pedido)
-        cantidad = len(productos_pedido)
 
         try:
             cursor = self.conn.cursor()
+
+            # Insertar pedido principal
             cursor.execute(
-                "INSERT INTO pedidos (nombre_cliente, telefono_cliente, requisitos, producto, cantidad, confirmado, fecha) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (nombre_cliente, telefono_cliente, requisitos, producto_texto, cantidad, 1, fecha)
+                "INSERT INTO pedidos (nombre_cliente, telefono_cliente, requisitos, estado, fecha) VALUES (?, ?, ?, ?, ?)",
+                (nombre_cliente, telefono_cliente, requisitos, "confirmado", fecha)
             )
+
+            # coso del cosito para obtener el ID del pedido insertado
+            pedido_id = cursor.execute("SELECT SCOPE_IDENTITY()").fetchval()
+            cursor.execute("SELECT SCOPE_IDENTITY()")
+            pedido_id = cursor.fetchone()[0]
+
+            # Insertar productos en detalle_pedido
+            for item in productos_pedido:
+                if ": $" in item:
+                    nombre_producto, precio = item.split(": $")
+                    precio = float(precio.strip())
+                    cursor.execute(
+                        "INSERT INTO detalle_pedido (pedido_id, producto_id, nombre_producto, cantidad, precio_unitario) VALUES (?, ?, ?, ?, ?)",
+                        (pedido_id, None, nombre_producto.strip(), 1, precio)
+                    )
+
             self.conn.commit()
-            messagebox.showinfo("Pedido Confirmado", "El presupuesto ha sido registrado como pedido.")
+            messagebox.showinfo("Pedido Confirmado", f"Pedido #{pedido_id} registrado correctamente.")
             self.lista_pedidos.delete(0, tk.END)
+
         except Exception as e:
             messagebox.showerror("Error al guardar", f"No se pudo registrar el pedido:\n{e}")
 

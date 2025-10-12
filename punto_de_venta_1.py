@@ -64,20 +64,31 @@ class PuntoDeVenta:
             messagebox.showerror("Error", f"No se pudo cargar el catálogo:\n{e}")
 
     def ver_pedidos(self):
-        try:
-            cursor = self.conn.cursor()
-            cursor.execute("SELECT producto, cantidad, nombre_cliente, telefono_cliente, requisitos FROM pedidos")
-            pedidos = cursor.fetchall()
-            if pedidos:
-                pedidos_str = "\n".join([
-                    f"{p.producto} x{p.cantidad} - {p.nombre_cliente} ({p.telefono_cliente}) Requisitos: {p.requisitos}"
-                    for p in pedidos
-                ])
-                messagebox.showinfo("Pedidos Registrados", pedidos_str)
-            else:
-                messagebox.showinfo("Pedidos Vacíos", "No hay pedidos registrados.")
-        except Exception as e:
-            messagebox.showerror("Error", f"No se pudo obtener los pedidos:\n{e}")
+
+      try:
+          cursor = self.conn.cursor()
+          cursor.execute("""
+              SELECT p.id, p.nombre_cliente, p.telefono_cliente, p.requisitos, dp.nombre_producto, dp.cantidad, dp.precio_unitario
+              FROM pedidos p
+              JOIN detalle_pedido dp ON p.id = dp.pedido_id
+              WHERE p.estado = 'confirmado'
+              ORDER BY p.fecha DESC
+          """)
+          pedidos = cursor.fetchall()
+          if pedidos:
+              pedidos_str = ""
+              actual_id = None
+              for p in pedidos:
+                  if p.id != actual_id:
+                      pedidos_str += f"\nPedido #{p.id} - {p.nombre_cliente or 'Sin nombre'} ({p.telefono_cliente or 'Sin teléfono'})\nRequisitos: {p.requisitos or 'Ninguno'}\n"
+                      actual_id = p.id
+                  pedidos_str += f"  - {p.nombre_producto} x{p.cantidad} @ ${p.precio_unitario:.2f}\n"
+              messagebox.showinfo("Pedidos Registrados", pedidos_str)
+          else:
+              messagebox.showinfo("Pedidos Vacíos", "No hay pedidos registrados.")
+      except Exception as e:
+          messagebox.showerror("Error", f"No se pudo obtener los pedidos:\n{e}")
+
 
     def procesar_codigo(self, event):
         codigo = self.entry_codigo.get().strip()
@@ -110,17 +121,18 @@ class PuntoDeVenta:
             messagebox.showerror("Error", "Pedido no encontrado.")
 
     def eliminar_pedido(self):
-        nombre_cliente = simpledialog.askstring("Eliminar Pedido", "Ingrese el nombre del cliente:")
-        cursor = self.conn.cursor()
-        cursor.execute("SELECT id FROM pedidos WHERE nombre_cliente = ?", (nombre_cliente,))
-        pedido = cursor.fetchone()
-
-        if pedido:
-            cursor.execute("DELETE FROM pedidos WHERE id = ?", (pedido.id,))
+        pedido_id = simpledialog.askinteger("Eliminar Pedido", "Ingrese el ID del pedido:")
+        if not pedido_id:
+            return
+        try:
+            cursor = self.conn.cursor()
+            cursor.execute("DELETE FROM detalle_pedido WHERE pedido_id = ?", (pedido_id,))
+            cursor.execute("DELETE FROM pedidos WHERE id = ?", (pedido_id,))
             self.conn.commit()
-            messagebox.showinfo("Eliminación Exitosa", "El pedido ha sido eliminado.")
-        else:
-            messagebox.showerror("Error", "Pedido no encontrado.")
+            messagebox.showinfo("Eliminación Exitosa", f"Pedido #{pedido_id} eliminado.")
+        except Exception as e:
+            messagebox.showerror("Error", f"No se pudo eliminar el pedido:\n{e}")
+
 
     def eliminar_producto(self):
         seleccion = self.lista_productos.curselection()
@@ -194,6 +206,138 @@ class PuntoDeVenta:
         except Exception as e:
             messagebox.showerror("Error", f"No se pudo registrar la venta:\n{e}")
 
+    def cobrar_pedido(self):
+        pedido_id = simpledialog.askinteger("Cobrar Pedido", "Ingrese el ID del pedido a cobrar:")
+        if not pedido_id:
+            return
+    
+        metodo_pago = simpledialog.askstring("Método de Pago", "Ingrese método de pago (E, T, CC, DC):")
+        if metodo_pago not in ["E", "T", "CC", "DC"]:
+            messagebox.showerror("Error", "Método de pago inválido.")
+            return
+    
+        intereses = {"CC": 1.35, "DC": 1.25, "E": 1.0, "T": 1.0}
+    
+        try:
+            cursor = self.conn.cursor()
+    
+            # Obtener productos del pedido
+            cursor.execute("""
+                SELECT nombre_producto, cantidad, precio_unitario
+                FROM detalle_pedido
+                WHERE pedido_id = ?
+            """, (pedido_id,))
+            productos = cursor.fetchall()
+            if not productos:
+                messagebox.showerror("Error", "No se encontraron productos para este pedido.")
+                return
+    
+            # Obtener datos del cliente
+            cursor.execute("SELECT nombre_cliente, telefono_cliente FROM pedidos WHERE id = ?", (pedido_id,))
+            pedido = cursor.fetchone()
+            nombre_cliente = pedido.nombre_cliente or "Sin nombre"
+            telefono_cliente = pedido.telefono_cliente or "Sin teléfono"
+    
+            # Calcular totales
+            productos_str = []
+            total_sin_interes = 0
+            for p in productos:
+                subtotal = p.cantidad * p.precio_unitario
+                total_sin_interes += subtotal
+                productos_str.append(f"{p.nombre_producto} x{p.cantidad} @ ${p.precio_unitario:.2f} = ${subtotal:.2f}")
+    
+            total_con_interes = total_sin_interes * intereses[metodo_pago]
+    
+            # Mostrar recibo
+            recibo = f"🧾 Recibo - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+            recibo += "\n".join(productos_str)
+            recibo += f"\n----------------------\nTotal sin interés: ${total_sin_interes:.2f}\n"
+            recibo += f"Total con interés ({metodo_pago}): ${total_con_interes:.2f}\n"
+            recibo += f"Cliente: {nombre_cliente} - Teléfono: {telefono_cliente}\n"
+            recibo += "Gracias por elegir Delicias Caseras 🍪 ¡Ñam ñam!"
+    
+            messagebox.showinfo("Recibo", recibo)
+    
+            # Guardar recibo como archivo
+            try:
+                with open(f"recibo_pedido_{pedido_id}.txt", "w", encoding="utf-8") as archivo:
+                    archivo.write(recibo)
+            except Exception as e:
+                print(f"⚠️ No se pudo guardar el recibo: {e}")
+    
+            # Registrar venta
+            cursor.execute("""
+                INSERT INTO ventas (fecha_hora, productos, precio_sin_interes, precio_con_interes, metodo_pago, nombre_cliente)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                datetime.now(),
+                ", ".join(productos_str),
+                total_sin_interes,
+                total_con_interes,
+                metodo_pago,
+                nombre_cliente
+            ))
+    
+            # Eliminar pedido y sus productos
+            cursor.execute("DELETE FROM detalle_pedido WHERE pedido_id = ?", (pedido_id,))
+            cursor.execute("DELETE FROM pedidos WHERE id = ?", (pedido_id,))
+            self.conn.commit()
+    
+            messagebox.showinfo("Venta Registrada", f"Pedido #{pedido_id} cobrado y eliminado correctamente.")
+        except Exception as e:
+            messagebox.showerror("Error", f"No se pudo completar la operación:\n{e}")
+
+        tk.Button(root, text="Cobrar y Eliminar Pedido", command=self.cobrar_pedido).pack(pady=5)
+
+    def seleccionar_pedido_para_cobrar(self):
+        ventana = Toplevel(self.root)
+        ventana.title("Seleccionar Pedido para Cobrar")
+        ventana.geometry("500x400")
+    
+        tk.Label(ventana, text="Pedidos Confirmados", font=("Arial", 14)).pack(pady=10)
+    
+        lista = tk.Listbox(ventana, width=60, height=15)
+        lista.pack(pady=10)
+    
+        try:
+            cursor = self.conn.cursor()
+            cursor.execute("""
+                SELECT p.id, p.nombre_cliente, p.telefono_cliente, COUNT(dp.id) AS productos
+                FROM pedidos p
+                JOIN detalle_pedido dp ON p.id = dp.pedido_id
+                WHERE p.estado = 'confirmado'
+                GROUP BY p.id, p.nombre_cliente, p.telefono_cliente
+                ORDER BY p.fecha DESC
+            """)
+            pedidos = cursor.fetchall()
+            if not pedidos:
+                messagebox.showinfo("Sin pedidos", "No hay pedidos confirmados para cobrar.")
+                ventana.destroy()
+                return
+    
+            for p in pedidos:
+                nombre = p.nombre_cliente or "Sin nombre"
+                telefono = p.telefono_cliente or "Sin teléfono"
+                lista.insert(tk.END, f"ID {p.id} - {nombre} ({telefono}) - {p.productos} productos")
+    
+            def cobrar_seleccionado():
+                seleccion = lista.curselection()
+                if not seleccion:
+                    messagebox.showerror("Error", "Selecciona un pedido para cobrar.")
+                    return
+                texto = lista.get(seleccion[0])
+                pedido_id = int(texto.split()[1])
+                ventana.destroy()
+                self.cobrar_pedido_por_id(pedido_id)
+    
+            tk.Button(ventana, text="Cobrar Pedido Seleccionado", command=cobrar_seleccionado).pack(pady=10)
+    
+        except Exception as e:
+            messagebox.showerror("Error", f"No se pudo cargar los pedidos:\n{e}")
+            ventana.destroy()
+
+        tk.Button(root, text="Seleccionar Pedido para Cobrar", command=self.seleccionar_pedido_para_cobrar).pack(pady=5)
+   
 if __name__ == "__main__":
     root = tk.Tk()
     if conn:
