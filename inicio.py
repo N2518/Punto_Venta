@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import messagebox
 import subprocess
 from PIL import Image, ImageTk
+from login import mostrar_login
 
 class Inicio:
     def __init__(self, root):
@@ -9,6 +10,7 @@ class Inicio:
         self.root.title("Sistema de Punto de Venta")
         self.root.geometry("500x400")
 
+        # Logo
         try:
             imagen = Image.open("logo_delicias.png")
             imagen = imagen.resize((300, 150))
@@ -37,17 +39,18 @@ class Inicio:
 
     def abrir_cargar_productos(self):
         subprocess.Popen(["python", "cargar_productos.py"])
-        self.root.quit()
 
     def abrir_gestion_pedidos(self):
         subprocess.Popen(["python", "gestionar_pedidos.py"])
-        self.root.quit()
 
     def abrir_punto_de_venta(self):
         subprocess.Popen(["python", "punto_de_venta_1.py"])
-        self.root.quit()
 
+# 🧾 Lanzador con login obligatorio
 if __name__ == "__main__":
-    root = tk.Tk()
-    app = Inicio(root)
-    root.mainloop()
+    if mostrar_login():
+        root = tk.Tk()
+        app = Inicio(root)
+        root.mainloop()
+    else:
+        print("⛔ Acceso denegado. Cerrando sistema.")
