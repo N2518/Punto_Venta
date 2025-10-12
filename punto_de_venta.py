@@ -3,17 +3,16 @@ from tkinter import messagebox
 from PIL import Image, ImageTk
 from conexion_db import obtener_conexion_desde_interfaz
 
+conn = obtener_conexion_desde_interfaz()
+
 class PuntoDeVenta:
     """Interfaz de punto de venta con diseño original, usando pyodbc."""
     
-    def __init__(self, root):
+    def __init__(self, root, conn):
         self.root = root
+        self.conn = conn
         self.root.title("Punto de Venta")
         self.root.geometry("800x600")
-
-        # Conexión a la base de datos
-        self.conn = obtener_conexion_desde_interfaz()
-
         # Cargar logo
         self.logo = self.cargar_logo()
         if self.logo:
@@ -72,7 +71,6 @@ class PuntoDeVenta:
 
 if __name__ == "__main__":
     root = tk.Tk()
-    conn = obtener_conexion_desde_interfaz()
     if conn:
         app = PuntoDeVenta(root, conn)
         root.mainloop()

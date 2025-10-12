@@ -115,7 +115,7 @@ class GestionarPedidos:
     def abrir_punto_de_venta(self):
         """Abre la interfaz de punto de venta."""
         try:
-            subprocess.Popen(["python", "punto_de_venta.py"])
+            subprocess.Popen(["python", "punto_de_venta_1.py"])
             self.root.quit()
         except Exception as e:
             messagebox.showerror("Error", f"No se pudo abrir el punto de venta:\n{e}")
